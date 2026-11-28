@@ -20,7 +20,8 @@ public class ChatClient {
     // Se for necessário adicionar variáveis ao objecto ChatClient, devem
     // ser colocadas aqui
 
-
+    private String server;
+    private int port;
 
     
     // Método a usar para acrescentar uma string à caixa de texto
@@ -62,38 +63,71 @@ public class ChatClient {
             }
         });
         // --- Fim da inicialização da interface gráfica
-
+        this.server = server;
+        this.port = port;
         // Se for necessário adicionar código de inicialização ao
         // construtor, deve ser colocado aqui
+    }
 
 
-
+    private String format(String line) {
+        String[] p = line.split(" ", 3);
+        switch (p[0]) {
+            case "MESSAGE": return p.length == 3 ? p[1] + ": " + p[2] : line;
+            case "NEWNICK": return p.length >= 3 ? p[1] + " mudou de nome para " + p[2] : line;
+            case "JOINED":  return p.length >= 2 ? p[1] + " entrou na sala" : line;
+            case "LEFT":    return p.length >= 2 ? p[1] + " saiu da sala" : line;
+            case "PRIVATE": return p.length == 3 ? p[1] + " (privado): " + p[2] : line;
+            case "OK":      return "Comando executado com sucesso";
+            case "ERROR":   return "Erro: comando inválido";
+            case "BYE":     return "Até à próxima!";
+            default:        return line;
+        }
     }
 
 
     // Método invocado sempre que o utilizador insere uma mensagem
     // na caixa de entrada
     public void newMessage(String message) throws IOException {
-        // PREENCHER AQUI com código que envia a mensagem ao servidor
-		out.print(message + "\r\n"); 
-		out.flush();
 
+        if (message.startsWith("/")) {
+            String first = message.split(" ")[0];
+            boolean isCommand = first.equals("/nick") 
+                                || first.equals("/join")
+                                || first.equals("/leave")
+                                || first.equals("/bye")
+                                || first.equals("/priv");
+            
+            if (!isCommand) {
+                message = "/" + message;
+    
+            }
+        }
+        out.print(message + "\n"); 
+		out.flush();
+        
 
     }
 
     
     // Método principal do objecto
-    public void run(String server, int port) throws IOException {
-        // PREENCHER AQUI
-        Socket socket = new Socket(server, port);
-        out = new PrintWriter(new OutputStreamWriter(socket.getOutputStream(), "UTF-8"), true);
+    public void run() throws IOException {
+        
+        socket = new Socket(server, port);
+        out = new PrintWriter(new OutputStreamWriter(socket.getOutputStream(), "UTF-8"));
         in = new BufferedReader(new InputStreamReader(socket.getInputStream(), "UTF-8"));
 
         String line; 
         while ((line = in.readLine()) != null) { 
         	final String m = line; 
-        	SwingUtilities.invokeLater(() -> printMessage(m + "\n")); 
+        	printMessage(format(m) + "\n");
+            if (line.equals("BYE")) {
+                break;
+            }
         } 
+
+        socket.close();
+        System.exit(0);
     }
     
 
@@ -101,7 +135,7 @@ public class ChatClient {
     // * NÃO MODIFICAR *
     public static void main(String[] args) throws IOException {
         ChatClient client = new ChatClient(args[0], Integer.parseInt(args[1]));
-        client.run(args[0], Integer.parseInt(args[1]));
+        client.run();
     }
 
 }

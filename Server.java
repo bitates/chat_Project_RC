@@ -10,6 +10,10 @@ public class Server
   // A pre-allocated buffer for the received data
   static private final ByteBuffer buffer = ByteBuffer.allocate( 16384 );
 
+
+  // Connected clients list
+  static private final List<ClientState> clients = new ArrayList<>();
+
   // Decoder for incoming text -- assume UTF-8
   static private final Charset charset = Charset.forName("UTF8");
   static private final CharsetDecoder decoder = charset.newDecoder();
@@ -71,8 +75,9 @@ public class Server
             SocketChannel sc = s.getChannel();
             sc.configureBlocking( false );
 
-            // Register it with the selector, for reading
-            sc.register( selector, SelectionKey.OP_READ );
+            ClientState cs = new ClientState(sc);
+            clients.add(cs);
+            sc.register( selector, SelectionKey.OP_READ, cs );
 
           } else if (key.isReadable()) {
 
@@ -82,7 +87,7 @@ public class Server
 
               // It's incoming data on a connection -- process it
               sc = (SocketChannel)key.channel();
-              boolean ok = processInput( sc );
+              boolean ok = processInput( key );
 
               // If the connection is dead, remove it from the selector
               // and close it
@@ -123,21 +128,84 @@ public class Server
 
 
   // Just read the message from the socket and send it to stdout
-  static private boolean processInput( SocketChannel sc ) throws IOException {
+  static private boolean processInput( SelectionKey key ) throws IOException {
+
+    SocketChannel sc = (SocketChannel) key.channel();
+    ClientState cs = (ClientState) key.attachment();
+
     // Read the message to the buffer
     buffer.clear();
-    sc.read( buffer );
+    if (sc.read( buffer ) == -1) return false;
     buffer.flip();
+    cs.buf.append(decoder.decode(buffer)); //converte bytes em textoe junta o texto no fim do buffer
 
-    // If no data, close the connection
-    if (buffer.limit()==0) {
-      return false;
+    while (cs.buf.indexOf("\n") != -1){ //linha completa
+      int end = cs.buf.indexOf("\n");
+      String line = cs.buf.substring(0, end).replace("\r", "");
+      cs.buf.delete(0, end+1); //tira linha do buffer
+      if (!processLine(cs, line)) return false;
     }
-
-    // Decode and print the message to stdout
-    String message = decoder.decode(buffer).toString();
-    System.out.print( message );
-
     return true;
+  } 
+
+  static private boolean processLine(ClientState cs, String line) throws IOException {
+    String[] p = line.split(" ", 3); ///priv: comando, nome e mensage é comando com mais partes = 3
+
+     if (p[0].equals("/nick") && p.length == 2) {
+        if (findNick(p[1]) != null) { send(cs, "ERROR"); return true; }  
+        String antigo = cs.name;
+        cs.name = p[1];
+        send(cs, "OK");
+        if (cs.state.equals("inicial")) cs.state = "fora"; //fora de uma sala
+        else if (cs.state.equals("dentro")) sendRoom(cs.room, "NEWNICK " + antigo + " " + cs.name, cs);
+    }
+    // mensagem simples (não começa por "/" ou começa por "//")
+    else if (!line.startsWith("/") || line.startsWith("//")) {
+        if (!cs.state.equals("dentro")) { send(cs, "ERROR"); return true; } //dentro da sala
+        if (line.startsWith("/")) line = line.substring(1);   // tira a / extra
+        sendRoom(cs.room, "MESSAGE " + cs.name + " " + line, null);
+    }
+    else {
+        send(cs, "ERROR");
+    }
+    return true;
+}
+}
+
+
+  // devolve o cliente, ou null 
+  static private ClientState findNick(String name) {
+    for (ClientState client : clients)
+        if (name.equals(client.name)) return client;
+    return null;
+  }
+
+
+  // envia mensagem a todos na sala
+  static private void sendRoom(String room, String msg, ClientState except) throws IOException {
+    for (ClientState client : clients){
+      if (room.equals(client.room) && client != except){
+          send(client, msg);
+      }
+    }
+  }
+
+  // envia mensagem a 1 cliente
+  static private void send(ClientState cs, String msg) throws IOException {
+    ByteBuffer out = charset.encode(msg + "\n");
+      while (out.hasRemaining()) cs.sc.write(out);
+  }
+}
+
+class ClientState{  //guardar info sobre o cliente
+  SocketChannel sc;
+  String name = null;
+  String room = null;
+  String state = "inicial"; //ligou-se mas n tem nome
+
+  StringBuilder buf = new StringBuilder();
+
+  ClientState(SocketChannel sc){
+    this.sc = sc;
   }
 }
