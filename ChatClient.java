@@ -119,7 +119,7 @@ public class ChatClient {
 
         String line; 
         while ((line = in.readLine()) != null) { 
-        	final String m = line; 
+        	final String m = line;
         	printMessage(format(m) + "\n");
             if (line.equals("BYE")) {
                 break;
