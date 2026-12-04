@@ -152,7 +152,7 @@ public class ChatServer
     String[] p = line.split(" ", 3); ///priv: comando, nome e mensage é comando com mais partes = 3
 
      if (p[0].equals("/nick") && p.length == 2) {
-        if (findNick(p[1]) != null) { send(cs, "ERROR"); return true; }  
+        if (findNick(p[1]) != null || p[1].equals("")) { send(cs, "ERROR"); return true; }  
 
         String antigo = cs.name;
         cs.name = p[1];
@@ -161,9 +161,10 @@ public class ChatServer
         if (cs.state.equals("novo")) cs.state = "fora"; //fora de uma sala
         else if (cs.state.equals("dentro")) sendRoom(cs.room, "NEWNICK " + antigo + " " + cs.name, cs);
       }
-    
+
       else if (p[0].equals("/join") && p.length == 2) {
-        if (cs.name == null || p[1].equals(cs.room)) { send(cs, "ERROR"); return true; } 
+        if (cs.name == null || p[1].equals("") ) { send(cs, "ERROR"); return true; } 
+        if (p[1].equals(cs.room)){send(cs, "OK"); return true; }
         if (cs.state.equals("dentro")) { 
           sendRoom(cs.room, "LEFT " + cs.name, cs); 
           cs.room = p[1];
@@ -211,7 +212,7 @@ public class ChatServer
     else if (!line.startsWith("/") || line.startsWith("//")) {
         if (!cs.state.equals("dentro")) { send(cs, "ERROR"); return true; } //dentro da sala
         if (line.startsWith("/")) line = line.substring(1);   // tira a / extra
-        sendRoom(cs.room, "MESSAGE " + cs.name + " " + line, cs);
+        sendRoom(cs.room, "MESSAGE " + cs.name + " " + line, null);
     }
     else {
         send(cs, "ERROR");
@@ -257,3 +258,4 @@ class ClientState{  //guardar info sobre o cliente
     this.sc = sc;
   }
 }
+
