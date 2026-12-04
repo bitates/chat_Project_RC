@@ -77,7 +77,7 @@ public class ChatClient {
             case "NEWNICK": return p.length >= 3 ? p[1] + " mudou de nome para " + p[2] : line;
             case "JOINED":  return p.length >= 2 ? p[1] + " entrou na sala" : line;
             case "LEFT":    return p.length >= 2 ? p[1] + " saiu da sala" : line;
-            case "PRIVATE": return p.length == 3 ? p[1] + " (privado): " + p[2] : line;
+            case "PRIVATE": return p.length == 3 ? "ms privada de " + p[1] + ": " + p[2] : line;
             case "OK":      return "Comando executado com sucesso";
             case "ERROR":   return "Erro: comando inválido";
             case "BYE":     return "Até à próxima!";
@@ -89,6 +89,8 @@ public class ChatClient {
     // Método invocado sempre que o utilizador insere uma mensagem
     // na caixa de entrada
     public void newMessage(String message) throws IOException {
+
+    	if (message.equals("")) return;
 
         if (message.startsWith("/")) {
             String first = message.split(" ")[0];
@@ -117,10 +119,12 @@ public class ChatClient {
         out = new PrintWriter(new OutputStreamWriter(socket.getOutputStream(), "UTF-8"));
         in = new BufferedReader(new InputStreamReader(socket.getInputStream(), "UTF-8"));
 
+        
+
         String line; 
         while ((line = in.readLine()) != null) { 
         	final String m = line;
-        	printMessage(format(m) + "\n");
+        	printMessage( format(m) + "\n");
             if (line.equals("BYE")) {
                 break;
             }
